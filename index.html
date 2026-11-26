@@ -41,7 +41,7 @@
                 <div class="status-content">
                     <div id="lockStatus" class="status-indicator locked"><span class="icon">🔒</span> 訪客鎖定中</div>
                     <button id="lockBtn" class="btn-lock">註冊 / 登入 🔓</button>
-                    <button id="upgradeToEditorBtn" class="btn-secondary-small" style="display: none; width: 100%; margin-top: 5px; border-color: #F39C12; color: #D68910;">🔑 輸入通關密語升級權限</button>
+                    <button id="upgradeToEditorBtn" class="btn-secondary-small" style="display: none; width: 100%; margin-top: 5px; border-color: #F39C12; color: #D68910;">🔑 輸入邀請碼解鎖權限</button>
                     <button id="quickAddBtn" class="btn-quick-add disabled">+ 快速新增 (需解鎖)</button>
                 </div>
             </div>
@@ -117,30 +117,37 @@
 
     <button id="backToTopBtn" class="back-to-top" title="回到頂端">⬆️</button>
 
-    <!-- 登入/註冊彈窗 -->
+    <!-- 登入/受邀註冊彈窗 -->
     <div id="securityModal" class="modal-overlay">
-        <div class="modal-box" style="max-width: 400px;">
-            <h3 id="modalTitle">系統登入/註冊</h3>
+        <div class="modal-box" style="max-width: 420px;">
+            <h3 id="modalTitle">系統登入 / 受邀註冊</h3>
             <div id="stepPassword">
-                <p style="font-size: 0.9rem; color: #555; margin-bottom: 15px;">請輸入您的信箱與密碼來登入或註冊系統：</p>
-                <input type="email" id="adminEmail" class="modal-input" placeholder="信箱 (Email)">
-                <input type="password" id="adminPwd" class="modal-input" placeholder="密碼 (Password)">
+                <p style="font-size: 0.88rem; color: #555; margin-bottom: 12px; text-align: left;">
+                    已擁有帳號請直接輸入信箱與密碼登入；若為受邀協作者首次註冊，請一併填入站長提供的一次性邀請碼。
+                </p>
+                <input type="email" id="adminEmail" class="modal-input" placeholder="信箱 (Email)" autocomplete="email">
+                <input type="password" id="adminPwd" class="modal-input" placeholder="密碼 (至少 6 碼)" autocomplete="current-password">
+                <input type="text" id="registerInviteCode" class="modal-input" placeholder="一次性邀請碼 (註冊新帳號必填，登入免填)" autocomplete="off" style="border-color: #F39C12; background: #FEF9E7;">
                 
-                <div style="display: flex; gap: 10px; margin-top: 15px;">
+                <div style="display: flex; gap: 10px; margin-top: 12px;">
                     <button id="verifyPwdBtn" class="btn-primary" style="flex: 1; margin-bottom: 0;">登入系統</button>
-                    <button id="registerBtn" class="btn-secondary-small" style="flex: 1; height: auto;">註冊新帳號</button>
+                    <button id="registerBtn" class="btn-secondary-small" style="flex: 1; height: auto;">受邀註冊</button>
                 </div>
-                <button class="btn-cancel close-modal" style="width: 100%; margin-top: 10px;">取消</button>
+
+                <p style="font-size: 0.72rem; color: #7F8C8D; margin-top: 14px; line-height: 1.5; text-align: left;">
+                    🛡️ 隱私權告知：本系統使用 Supabase Authentication 進行身分驗證（密碼採單向雜湊加密保存）。基於防範異常存取之資安稽核需求，後端驗證服務會記錄登入時間與網路連線資訊。點擊註冊即表示您知悉並同意本告知。
+                </p>
+                <button class="btn-cancel close-modal" style="width: 100%; margin-top: 8px;">取消</button>
             </div>
         </div>
     </div>
 
-    <!-- 權限升級彈窗 -->
+    <!-- 權限升級彈窗（已註冊但尚未兌換邀請碼之備援入口） -->
     <div id="upgradeModal" class="modal-overlay" style="display: none;">
         <div class="modal-box" style="max-width: 400px;">
-            <h3 style="text-align: center; color: #F39C12; margin-bottom: 10px;">解鎖編輯權限</h3>
-            <p style="font-size: 0.9rem; color: #555; margin-bottom: 15px; text-align: center;">您目前僅有瀏覽權限。<br>請輸入站長核發的通關密語來解鎖：</p>
-            <input type="password" id="collabPasscodeInput" class="modal-input" placeholder="專屬協作通關密語..." style="border-color: #F39C12; text-align: center;">
+            <h3 style="text-align: center; color: #F39C12; margin-bottom: 10px;">輸入一次性邀請碼</h3>
+            <p style="font-size: 0.9rem; color: #555; margin-bottom: 15px; text-align: center;">您目前僅有瀏覽權限。<br>請輸入站長核發的一次性邀請碼來解鎖編輯權限：</p>
+            <input type="text" id="collabPasscodeInput" class="modal-input" placeholder="請輸入一次性邀請碼..." autocomplete="off" style="border-color: #F39C12; text-align: center;">
             <button id="verifyPasscodeBtn" class="btn-primary" style="width: 100%; margin-top: 10px; background-color: #F39C12; border: none;">驗證並解鎖</button>
             <button class="btn-cancel close-upgrade-modal" style="width: 100%; margin-top: 10px;">取消</button>
         </div>
@@ -243,12 +250,10 @@
 
     <script>
         // ==========================================
-        // 【設定區】Supabase 連線與權限資訊
+        // 【設定區】Supabase 公開連線資訊（所有權限驗證皆由後端 RLS 與 RPC 控制）
         // ==========================================
         const SUPABASE_URL = 'https://kxywdxavuakxajpbbpbp.supabase.co'; 
         const SUPABASE_ANON_KEY = 'sb_publishable_tpHN-Vos2cXlVNHokyiWxg_4HxdB8gR';
-        
-        const ADMIN_EMAIL = 'oncesoda6@gmail.com';
         
         let supabaseClient = null; 
         try {
@@ -282,7 +287,10 @@
         
         let isUnlocked = false; 
         let isEditor = false; 
-        let currentLoggedEmail = null; 
+        let isAdmin = false;
+        let userRole = 'viewer';
+        let currentUserId = null;
+        let isRedeemingPendingInvite = false;
 
         const moduleSubTags = {
             all: { 'CHAEWON 專屬': ['CHAEWON單人', 'Instagram--_chaechae_1', 'Weverse--CHAEWON', '多人'], 'Instagram': ['Instagram POST', 'Instagram STORY', 'Instagram Reel'], 'Weverse': ['Weverse POST', 'Weverse PHOTO', 'Weverse LIVE'], 'X (Twitter)': ['X--LE SSERAFIM', 'X--LE SSERAFIM_Members', 'X--Others'], 'YouTube': ['YouTube--LE SSERAFIM', 'YouTube--LE SSERAFIM_Short', 'YouTube--Others', 'YouTube--Others_Short'], 'TikTok / Challenge': ['TikTok/抖音', 'Challenge'], '公開演出活動與現場紀錄': ['打歌舞臺', '線下簽售', '線上視訊簽售', '演唱會', '年末舞台', '音樂節/祭', '機場', '頒獎典禮', '(代言)活動出席'], '品牌商務與官方公告': ['品牌商務', '官方公告', '回歸相關'], '重要日程': ['演唱會(日程)', '預錄時間', '生日', '節目播出'] },
@@ -398,10 +406,7 @@
             
             if(supabaseClient) {
                 supabaseClient.auth.onAuthStateChange(async (event, session) => {
-                    isUnlocked = !!session; 
-                    currentLoggedEmail = session ? session.user.email.toLowerCase() : null; 
-                    if (isUnlocked) { await checkEditorStatus(); } else { isEditor = false; }
-                    updateLockUI();
+                    await syncSessionState(session);
                 });
             }
         }
@@ -459,23 +464,62 @@
         async function checkAuthStatus() {
             if (!supabaseClient) return;
             const { data: { session } } = await supabaseClient.auth.getSession();
-            isUnlocked = !!session; 
-            currentLoggedEmail = session ? session.user.email.toLowerCase() : null; 
-            if (isUnlocked) { await checkEditorStatus(); } else { isEditor = false; }
+            await syncSessionState(session);
+        }
+
+        async function syncSessionState(session) {
+            isUnlocked = !!session;
+            currentUserId = session ? session.user.id : null;
+
+            if (isUnlocked) {
+                await checkUserRole();
+                // 若剛完成信箱驗證並回到頁面，且註冊時已填寫邀請碼，自動向後端完成兌換
+                const pendingCode = session?.user?.user_metadata?.pending_invite_code;
+                if (!isEditor && pendingCode && !isRedeemingPendingInvite) {
+                    await tryAutoRedeemPendingInvite(pendingCode);
+                }
+            } else {
+                userRole = 'viewer';
+                isAdmin = false;
+                isEditor = false;
+            }
             updateLockUI();
         }
 
-        async function checkEditorStatus() {
-            if (currentLoggedEmail === ADMIN_EMAIL.toLowerCase()) { isEditor = true; return; }
+        async function checkUserRole() {
             try {
-                const { data, error } = await supabaseClient.from('editors').select('*');
-                if (data && data.length > 0) { isEditor = true; } else { isEditor = false; }
-            } catch(e) { isEditor = false; }
+                const { data, error } = await supabaseClient.rpc('get_my_role');
+                if (error) throw error;
+                userRole = data || 'viewer';
+                isAdmin = (userRole === 'admin');
+                isEditor = (userRole === 'admin' || userRole === 'editor');
+            } catch (e) {
+                userRole = 'viewer';
+                isAdmin = false;
+                isEditor = false;
+            }
+        }
+
+        async function tryAutoRedeemPendingInvite(pendingCode) {
+            isRedeemingPendingInvite = true;
+            try {
+                const { data, error } = await supabaseClient.rpc('redeem_invite_code', { input_code: pendingCode });
+                if (!error && data && data.ok) {
+                    await supabaseClient.auth.updateUser({ data: { pending_invite_code: null } });
+                    await checkUserRole();
+                    alert("🎉 信箱驗證與邀請碼核對完成！系統已自動為您開通協作者編輯權限。");
+                }
+            } catch (e) {
+                console.error("自動兌換邀請碼失敗:", e);
+            } finally {
+                isRedeemingPendingInvite = false;
+            }
         }
 
         function setupSecurityModal() {
             const lockBtn = document.getElementById('lockBtn'); const modal = document.getElementById('securityModal');
             const adminEmailInput = document.getElementById('adminEmail'); const adminPwdInput = document.getElementById('adminPwd');
+            const inviteInput = document.getElementById('registerInviteCode');
             const verifyPwdBtn = document.getElementById('verifyPwdBtn');
             const registerBtn = document.getElementById('registerBtn');
 
@@ -484,11 +528,15 @@
                     if(supabaseClient) {
                         const { error } = await supabaseClient.auth.signOut();
                         if (error) alert('登出失敗：' + error.message);
-                        else { alert('系統已順利登出。'); isEditor = false; masterData = []; await fetchDataFromSupabase(); refreshView(); }
+                        else {
+                            alert('系統已順利登出。');
+                            userRole = 'viewer'; isAdmin = false; isEditor = false; currentUserId = null;
+                            masterData = []; await fetchDataFromSupabase(); refreshView();
+                        }
                     }
                 } else {
-                    document.getElementById('modalTitle').innerText = '系統註冊/登入'; 
-                    adminEmailInput.value = ''; adminPwdInput.value = ''; 
+                    document.getElementById('modalTitle').innerText = '系統登入 / 受邀註冊'; 
+                    adminEmailInput.value = ''; adminPwdInput.value = ''; inviteInput.value = '';
                     modal.style.display = 'flex'; setTimeout(() => adminEmailInput.focus(), 100); 
                 }
             });
@@ -497,21 +545,63 @@
             const processAuth = async (isRegister) => {
                 if (!supabaseClient) { alert('未連線至 Supabase！'); return; }
                 const email = adminEmailInput.value.trim(); const password = adminPwdInput.value;
+                const inviteCode = inviteInput.value.trim();
+
                 if (!email || !password) { alert('請輸入完整信箱與密碼！'); return; }
 
                 verifyPwdBtn.disabled = true; registerBtn.disabled = true;
                 const origLoginText = verifyPwdBtn.innerText; const origRegText = registerBtn.innerText;
-                if (isRegister) registerBtn.innerText = '處理中...'; else verifyPwdBtn.innerText = '處理中...';
+                if (isRegister) registerBtn.innerText = '驗證中...'; else verifyPwdBtn.innerText = '登入中...';
 
                 try {
                     if (isRegister) {
-                        const { data, error } = await supabaseClient.auth.signUp({ email, password });
-                        if (error) { alert('註冊失敗：' + error.message); } 
-                        else { alert('註冊成功！系統已為您登入。\n如果您要編輯資料，請點擊左側「輸入通關密語升級」按鈕。'); modal.style.display = 'none'; }
+                        if (password.length < 6) {
+                            alert('密碼長度至少需要 6 個字元！');
+                            return;
+                        }
+                        if (!inviteCode) {
+                            alert('本系統採受邀註冊制，請填入站長提供的一次性邀請碼！');
+                            inviteInput.focus();
+                            return;
+                        }
+
+                        // 先透過後端 RPC 檢查邀請碼是否有效，避免陌生人濫發驗證信
+                        const { data: codeValid, error: checkErr } = await supabaseClient.rpc('check_invite_code', { input_code: inviteCode });
+                        if (checkErr) throw checkErr;
+                        if (!codeValid) {
+                            alert('邀請碼無效、已被使用或已過期，無法完成註冊！');
+                            return;
+                        }
+
+                        const redirectUrl = window.location.origin + window.location.pathname;
+                        const { data, error } = await supabaseClient.auth.signUp({
+                            email,
+                            password,
+                            options: {
+                                emailRedirectTo: redirectUrl,
+                                data: { pending_invite_code: inviteCode }
+                            }
+                        });
+
+                        if (error) {
+                            alert('註冊失敗：' + error.message);
+                        } else if (!data.session) {
+                            alert('📧 註冊申請已送出！\n請前往您的信箱點擊驗證連結完成啟用。驗證後回到本網站，系統將自動為您開通協作者編輯權限！');
+                            modal.style.display = 'none';
+                        } else {
+                            modal.style.display = 'none';
+                        }
                     } else {
                         const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-                        if (error) { alert('登入失敗，請檢查信箱與密碼是否正確。'); } 
-                        else { modal.style.display = 'none'; }
+                        if (error) {
+                            if (error.message && error.message.toLowerCase().includes('email not confirmed')) {
+                                alert('登入失敗：您的信箱尚未完成驗證，請先至信箱收信並點擊驗證連結！');
+                            } else {
+                                alert('登入失敗，請檢查信箱與密碼是否正確。');
+                            }
+                        } else {
+                            modal.style.display = 'none';
+                        }
                     }
                 } catch(e) { alert('發生異常：' + e.message); } 
                 finally {
@@ -540,17 +630,21 @@
 
             verifyBtn.addEventListener('click', async () => {
                 const passcode = passcodeInput.value.trim();
-                if (!passcode) { alert('請輸入通關密語！'); return; }
+                if (!passcode) { alert('請輸入一次性邀請碼！'); return; }
                 
                 verifyBtn.innerText = '驗證中...'; verifyBtn.disabled = true;
                 try {
-                    const { data, error } = await supabaseClient.rpc('verify_collab_passcode', { passcode: passcode });
+                    const { data, error } = await supabaseClient.rpc('redeem_invite_code', { input_code: passcode });
                     if (error) throw error;
                     
-                    if (data === true) {
-                        alert("🎉 解鎖成功！您現在已獲得完整的編輯與新增權限。");
-                        isEditor = true; updateLockUI(); modal.style.display = 'none';
-                    } else { alert("通關密語錯誤！"); }
+                    if (data && data.ok) {
+                        alert(data.message || "🎉 解鎖成功！您現在已獲得編輯與新增權限。");
+                        await checkUserRole();
+                        updateLockUI();
+                        modal.style.display = 'none';
+                    } else {
+                        alert((data && data.message) || "邀請碼無效、已被使用或已過期！");
+                    }
                 } catch (e) { alert("驗證時發生錯誤：" + e.message); } 
                 finally { verifyBtn.innerText = '驗證並解鎖'; verifyBtn.disabled = false; }
             });
@@ -596,7 +690,8 @@
                         source: item.source_platform || 'System', mainTitle: item.main_title || '', 
                         content: item.content_kr || item.content_tw || '', bgm: item.bgm || '',
                         tags: item.tags || [], links: parsedLinks, media: imgs, officialVids: officialVids,
-                        fancams: item.fancams || [], relatedArchiveId: item.related_archive_id || null, isVirtual: false
+                        fancams: item.fancams || [], relatedArchiveId: item.related_archive_id || null,
+                        createdBy: item.created_by || null, isVirtual: false
                     };
                 });
                 
@@ -608,7 +703,8 @@
                         id: 'virtual-bday-' + y, module: 'schedule', date: `${y}-08-01`, time: '00:00:00', dailyOrder: -999,
                         source: 'System', mainTitle: y === 2000 ? '⭐ KIM CHAEWON 出生' : `🎂 KIM CHAEWON ${y - 2000}歲 生日`,
                         content: y === 2000 ? '2000年8月1日，KIM CHAEWON (金采源) 出生於韓國首爾特別市江南區。' : `今天是 CHAEWON 的 ${y - 2000} 歲生日！Happy Chaewon Day 🎉`,
-                        bgm: '', tags: ['生日', 'CHAEWON 專屬'], links: [], media: [], officialVids: [], fancams: [], relatedArchiveId: null, isVirtual: true
+                        bgm: '', tags: ['生日', 'CHAEWON 專屬'], links: [], media: [], officialVids: [], fancams: [],
+                        relatedArchiveId: null, createdBy: null, isVirtual: true
                     });
                 }
                 masterData = [...masterData, ...virtualEvents];
@@ -667,8 +763,15 @@
                 const oldStorageUrls = currentArchiveId ? extractStorageUrlsFromArchive(currentArchiveId) : [];
 
                 if (currentArchiveId) {
-                    const { error } = await supabaseClient.from('archives').update(payload).eq('id', currentArchiveId);
+                    const { data: updatedRows, error } = await supabaseClient
+                        .from('archives')
+                        .update(payload)
+                        .eq('id', currentArchiveId)
+                        .select();
                     if (error) throw error;
+                    if (!updatedRows || updatedRows.length === 0) {
+                        throw new Error('權限不足：您僅能修改自己新增的資料。');
+                    }
                 } else {
                     const { data, error } = await supabaseClient.from('archives').insert([payload]).select();
                     if (error) throw error;
@@ -676,6 +779,7 @@
                 }
 
                 if (currentArchiveId) {
+                    // 複寫前先清空該筆貼文的舊子表資料，確保移除項目徹底清除不殘留
                     if (itemData.id) { 
                         const { error: delMediaErr } = await supabaseClient.from('archive_media').delete().eq('archive_id', currentArchiveId);
                         if (delMediaErr) throw delMediaErr;
@@ -709,10 +813,9 @@
                             const compressedFile = await compressImage(v.file, 1200); 
                             const filePath = `offvid_${Date.now()}_${Math.random().toString(36).substring(7)}.webp`;
                             const { error: uploadError } = await supabaseClient.storage.from('media').upload(filePath, compressedFile);
-                            if (!uploadError) {
-                                const { data: publicUrlData } = supabaseClient.storage.from('media').getPublicUrl(filePath);
-                                finalPicUrl = publicUrlData.publicUrl;
-                            }
+                            if (uploadError) throw uploadError;
+                            const { data: publicUrlData } = supabaseClient.storage.from('media').getPublicUrl(filePath);
+                            finalPicUrl = publicUrlData.publicUrl;
                         } else if (finalPicUrl) {
                             keptStorageUrls.add(finalPicUrl);
                         }
@@ -734,10 +837,9 @@
                             const compressedFile = await compressImage(f.file, 600); 
                             const filePath = `fancam_${Date.now()}_${Math.random().toString(36).substring(7)}.webp`;
                             const { error: uploadError } = await supabaseClient.storage.from('media').upload(filePath, compressedFile);
-                            if (!uploadError) {
-                                const { data: publicUrlData } = supabaseClient.storage.from('media').getPublicUrl(filePath);
-                                finalPicUrl = publicUrlData.publicUrl;
-                            }
+                            if (uploadError) throw uploadError;
+                            const { data: publicUrlData } = supabaseClient.storage.from('media').getPublicUrl(filePath);
+                            finalPicUrl = publicUrlData.publicUrl;
                         } else if (finalPicUrl) {
                             keptStorageUrls.add(finalPicUrl);
                         }
@@ -751,13 +853,15 @@
                         if (insFcErr) throw insFcErr;
                     }
 
+                    // 同步清除被按下「✖ 移除」的 Storage 舊圖檔（由後端 RLS 限制協作者僅可刪除自己上傳的檔案）
                     const removedStoragePaths = oldStorageUrls
                         .filter(url => !keptStorageUrls.has(url) && url.includes('/storage/v1/object/public/media/'))
                         .map(url => url.split('/public/media/')[1])
                         .filter(Boolean);
 
-                    if (removedStoragePaths.length > 0) {
-                        await supabaseClient.storage.from('media').remove(removedStoragePaths);
+                    if (isEditor && removedStoragePaths.length > 0) {
+                        const { error: storageDelErr } = await supabaseClient.storage.from('media').remove(removedStoragePaths);
+                        if (storageDelErr) console.warn("部分舊圖檔清理受限或已不存在:", storageDelErr.message);
                     }
                 }
                 await fetchDataFromSupabase(); return true;
@@ -938,9 +1042,11 @@
                 items.forEach(item => {
                     const card = document.createElement('div'); card.className = 'timeline-card'; card.id = `post-${item.id}`;
                     let adminBtns = '';
-                    if (isEditor && !item.isVirtual) {
-                        adminBtns += `<button class="btn-edit-small" onclick="openDataModal('${item.id}')">編輯</button>`;
-                        if (currentLoggedEmail === ADMIN_EMAIL.toLowerCase()) adminBtns += `<button class="btn-del-small" onclick="deleteItem('${item.id}')">刪除</button>`;
+                    // 僅管理員或該筆資料的原始建立者可見「編輯」按鈕；僅最高管理員可見「刪除」按鈕
+                    const canEdit = isAdmin || (isEditor && currentUserId && item.createdBy === currentUserId);
+                    if (!item.isVirtual) {
+                        if (canEdit) adminBtns += `<button class="btn-edit-small" onclick="openDataModal('${item.id}')">編輯</button>`;
+                        if (isAdmin) adminBtns += `<button class="btn-del-small" onclick="deleteItem('${item.id}')">刪除</button>`;
                     }
                     
                     let linksHtml = '';
@@ -1238,13 +1344,11 @@
             document.getElementById('sortDropdown').addEventListener('click', function(e) { this.classList.toggle('open'); e.stopPropagation(); });
             document.querySelectorAll('.dropdown-options li').forEach(opt => opt.addEventListener('click', function() { currentSortOrder = this.getAttribute('data-value'); document.getElementById('sortText').innerText = this.innerText; document.getElementById('sortDropdown').classList.remove('open'); refreshView(selectedDate); }));
             
-            // 左側統計區與重要日程月曆的上下月切換綁定
             document.getElementById('globalPrevMonth').addEventListener('click', () => changeMonth(-1));
             document.getElementById('globalNextMonth').addEventListener('click', () => changeMonth(1));
             document.getElementById('calPrevMonthBtn')?.addEventListener('click', () => changeMonth(-1));
             document.getElementById('calNextMonthBtn')?.addEventListener('click', () => changeMonth(1));
             
-            // 點擊「回到當月」時，將統計歸位至當月，並自動解除單月鎖定(恢復顯示全部時間軸)
             const resetToCurrentMonth = () => { 
                 currentMonthFilter = `${sysYear}-${sysMonthStr}`; 
                 isMonthFilterActive = false; 
@@ -1295,7 +1399,7 @@
             if (isUnlocked) {
                 if (isEditor) {
                     statusInd.className = 'status-indicator unlocked';
-                    statusInd.innerHTML = `<span class="icon">🔓</span> ${currentLoggedEmail === ADMIN_EMAIL.toLowerCase() ? '最高管理員' : '已授權協作者'}`;
+                    statusInd.innerHTML = `<span class="icon">🔓</span> ${isAdmin ? '最高管理員' : '已授權協作者'}`;
                     lockBtn.innerText = '鎖定系統 (登出) 🔒'; quickBtn.className = 'btn-quick-add unlocked'; quickBtn.innerText = '+ 快速新增資料';
                     upgradeBtn.style.display = 'none';
                 } else {
